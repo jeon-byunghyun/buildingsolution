@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>경제·시장지표</title>
+<style>
+  :root {
+    --bg: #f6f7f9; --card: #ffffff; --text: #1b1f24; --sub: #667085; --line: #e4e7ec;
+    --accent: #2563eb; --accent2: #f97316; --up: #d92d20; --down: #1570ef; --warn-bg: #fff4e5; --warn-text: #8a4b00;
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #0f1216; --card: #181c22; --text: #e8eaed; --sub: #98a2b3; --line: #2b313a;
+      --accent: #6ea0ff; --accent2: #ffa45c; --up: #ff6b60; --down: #6ea8ff; --warn-bg: #3a2a10; --warn-text: #ffcc80;
+      color-scheme: dark;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+    font-family: -apple-system, "Segoe UI", "Malgun Gothic", "Apple SD Gothic Neo", sans-serif; }
+  .wrap { max-width: 1200px; margin: 0 auto; padding: 20px 16px 48px; }
+  header { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
+  h1 { font-size: 22px; margin: 0; }
+  #meta { color: var(--sub); font-size: 13px; }
+  #banner { display: none; background: var(--warn-bg); color: var(--warn-text); border-radius: 8px;
+    padding: 10px 14px; font-size: 13px; margin-bottom: 12px; line-height: 1.5; }
+  #groups { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
+  .chip, .rng, .btn { border: 1px solid var(--line); background: var(--card); color: var(--text); border-radius: 999px;
+    padding: 6px 14px; font-size: 13px; cursor: pointer; font-family: inherit; }
+  .chip.on, .rng.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+  #cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 10px; margin-bottom: 18px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 12px; position: relative; }
+  .card.sel1 { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+  .card.sel2 { border-color: var(--accent2); box-shadow: 0 0 0 1px var(--accent2); }
+  .card .nm { font-size: 12.5px; color: var(--sub); margin-bottom: 4px; min-height: 32px; }
+  .card .val { font-size: 20px; font-weight: 650; }
+  .card .u { font-size: 12px; color: var(--sub); font-weight: 400; margin-left: 3px; }
+  .card .chg { font-size: 12px; margin-top: 2px; min-height: 16px; }
+  .up { color: var(--up); } .down { color: var(--down); }
+  .card svg { width: 100%; height: 34px; margin-top: 6px; display: block; }
+  .card .acts { display: flex; gap: 6px; margin-top: 8px; }
+  .card .acts button { flex: 1; border: 1px solid var(--line); background: transparent; color: var(--text);
+    border-radius: 6px; padding: 4px 0; font-size: 12px; cursor: pointer; font-family: inherit; }
+  .card .dt { font-size: 11px; color: var(--sub); margin-top: 6px; }
+  #detail { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px; }
+  .controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 12px; }
+  select { background: var(--card); color: var(--text); border: 1px solid var(--line); border-radius: 8px;
+    padding: 7px 10px; font-size: 13px; max-width: 100%; font-family: inherit; }
+  .ctl-lbl { font-size: 12px; color: var(--sub); }
+  .sp { flex: 1; }
+  .chartwrap { position: relative; height: 380px; }
+  #stats { margin-top: 12px; font-size: 13px; color: var(--sub); line-height: 1.7; }
+  #stats b { color: var(--text); }
+  #empty { display: none; padding: 40px 16px; text-align: center; color: var(--sub); line-height: 1.8; }
+  footer { margin-top: 20px; font-size: 12px; color: var(--sub); line-height: 1.6; }
+  @media (max-width: 600px) { .chartwrap { height: 300px; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>경제·시장지표</h1>
+    <span id="meta"></span>
+  </header>
+  <div id="banner"></div>
+  <div id="empty">지표 데이터를 불러오지 못했습니다.<br>
+    <code>fetch_indicators.py</code>를 실행해 <code>indicators.js</code>를 같은 폴더에 만들어 주세요.</div>
+  <div id="app" style="display:none">
+    <nav id="groups"></nav>
+    <section id="cards"></section>
+    <section id="detail">
+      <div class="controls">
+        <span class="ctl-lbl">지표</span><select id="sel1"></select>
+        <span class="ctl-lbl">비교</span><select id="sel2"></select>
+        <span class="sp"></span>
+        <button class="chip" id="rebase" title="두 지표를 시작 시점 100으로 맞춰 비교">100 기준</button>
+        <span id="ranges"></span>
+      </div>
+      <div class="chartwrap"><canvas id="chart"></canvas></div>
+      <div id="stats"></div>
+    </section>
+  </div>
+  <footer>출처: FRED(세인트루이스 연준), 한국은행 ECOS. 일간 지표는 주 단위로 줄여서 표시합니다.
+    상관계수는 참고용이며 인과관계를 뜻하지 않습니다.</footer>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script>
+(function () {
+  "use strict";
+  var DATA = null, chart = null;
+  var state = { group: "전체", s1: null, s2: "", rebase: false, range: 1095 };
+  var RANGES = [["1년", 365], ["3년", 1095], ["5년", 1825], ["전체", 0]];
+
+  function $(id) { return document.getElementById(id); }
+  function byId(id) { for (var i = 0; i < DATA.series.length; i++) if (DATA.series[i].id === id) return DATA.series[i]; return null; }
+  function css(name) { return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
+
+  function fmt(v) {
+    var a = Math.abs(v);
+    var d = a >= 1000 ? 0 : a >= 100 ? 1 : 2;
+    return v.toLocaleString("ko-KR", { maximumFractionDigits: d, minimumFractionDigits: 0 });
+  }
+  function addDays(iso, n) { var d = new Date(iso + "T00:00:00Z"); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); }
+
+  // 마지막 값, 직전 대비, 약 1년 전 대비
+  function summarize(s) {
+    var d = s.data, n = d.length, last = d[n - 1], prev = n > 1 ? d[n - 2] : null, yoy = null;
+    var cut = addDays(last[0], -365);
+    for (var i = n - 1; i >= 0; i--) { if (d[i][0] <= cut) { yoy = d[i]; break; } }
+    return { last: last, prev: prev, yoy: yoy };
+  }
+  function pctOrDiff(s, cur, old) {
+    if (old === null || old === undefined) return null;
+    if (s.unit === "%" || s.unit === "%p") return { text: (cur - old >= 0 ? "+" : "") + (cur - old).toFixed(2) + "%p", sign: cur - old };
+    if (old === 0) return null;
+    var p = (cur / old - 1) * 100;
+    return { text: (p >= 0 ? "+" : "") + p.toFixed(1) + "%", sign: p };
+  }
+  function cls(x) { return x > 0 ? "up" : x < 0 ? "down" : ""; }
+
+  function spark(s) {
+    var pts = s.data.slice(-60), n = pts.length;
+    if (n < 2) return "";
+    var mn = Infinity, mx = -Infinity, i;
+    for (i = 0; i < n; i++) { mn = Math.min(mn, pts[i][1]); mx = Math.max(mx, pts[i][1]); }
+    var rg = mx - mn || 1, xs = [];
+    for (i = 0; i < n; i++) xs.push((i / (n - 1) * 100).toFixed(1) + "," + (32 - (pts[i][1] - mn) / rg * 30).toFixed(1));
+    return '<svg viewBox="0 0 100 34" preserveAspectRatio="none"><polyline fill="none" stroke="' + css("--accent") +
+      '" stroke-width="1.5" vector-effect="non-scaling-stroke" points="' + xs.join(" ") + '"/></svg>';
+  }
+
+  function esc(t) { return String(t).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+
+  function renderGroups() {
+    var groups = ["전체"], i;
+    for (i = 0; i < DATA.series.length; i++) if (groups.indexOf(DATA.series[i].group) < 0) groups.push(DATA.series[i].group);
+    $("groups").innerHTML = groups.map(function (g) {
+      return '<button class="chip' + (g === state.group ? " on" : "") + '" data-g="' + esc(g) + '">' + esc(g) + "</button>";
+    }).join("");
+  }
+
+  function renderCards() {
+    var html = "";
+    DATA.series.forEach(function (s) {
+      if (state.group !== "전체" && s.group !== state.group) return;
+      var m = summarize(s), a = pctOrDiff(s, m.last[1], m.prev && m.prev[1]), b = pctOrDiff(s, m.last[1], m.yoy && m.yoy[1]);
+      var chg = "";
+      if (a) chg += '<span class="' + cls(a.sign) + '">전기 ' + a.text + "</span> ";
+      if (b) chg += '<span class="' + cls(b.sign) + '">1년 ' + b.text + "</span>";
+      html += '<div class="card' + (s.id === state.s1 ? " sel1" : s.id === state.s2 ? " sel2" : "") + '" data-id="' + esc(s.id) + '">' +
+        '<div class="nm">' + esc(s.name) + '</div><div class="val">' + fmt(m.last[1]) + '<span class="u">' + esc(s.unit) + "</span></div>" +
+        '<div class="chg">' + chg + "</div>" + spark(s) +
+        '<div class="acts"><button data-act="main">차트</button><button data-act="cmp">비교</button></div>' +
+        '<div class="dt">' + m.last[0] + "</div></div>";
+    });
+    $("cards").innerHTML = html || '<div class="ctl-lbl">표시할 지표가 없습니다.</div>';
+  }
+
+  function renderSelects() {
+    var opts = DATA.series.map(function (s) { return '<option value="' + esc(s.id) + '">' + esc(s.group + " · " + s.name) + "</option>"; }).join("");
+    $("sel1").innerHTML = opts;
+    $("sel2").innerHTML = '<option value="">(없음)</option>' + opts;
+    $("sel1").value = state.s1;
+    $("sel2").value = state.s2;
+  }
+
+  function renderRanges() {
+    $("ranges").innerHTML = RANGES.map(function (r) {
+      return '<button class="rng' + (r[1] === state.range ? " on" : "") + '" data-r="' + r[1] + '">' + r[0] + "</button>";
+    }).join(" ");
+    $("rebase").classList.toggle("on", state.rebase);
+  }
+
+  function inRange(s) {
+    if (!state.range) return s.data;
+    var last = s.data[s.data.length - 1][0], cut = addDays(last, -state.range);
+    return s.data.filter(function (p) { return p[0] >= cut; });
+  }
+
+  // 월 단위로 맞춰 상관계수 계산 (월별 마지막 값)
+  function monthly(data) { var m = {}; data.forEach(function (p) { m[p[0].slice(0, 7)] = p[1]; }); return m; }
+  function corr(a, b) {
+    var ma = monthly(a), mb = monthly(b), xs = [], ys = [], k;
+    for (k in ma) if (k in mb) { xs.push(ma[k]); ys.push(mb[k]); }
+    var n = xs.length;
+    if (n < 12) return null;
+    var mx = xs.reduce(function (p, c) { return p + c; }, 0) / n, my = ys.reduce(function (p, c) { return p + c; }, 0) / n, sxy = 0, sxx = 0, syy = 0;
+    for (var i = 0; i < n; i++) { sxy += (xs[i] - mx) * (ys[i] - my); sxx += (xs[i] - mx) * (xs[i] - mx); syy += (ys[i] - my) * (ys[i] - my); }
+    if (!sxx || !syy) return null;
+    return { r: sxy / Math.sqrt(sxx * syy), n: n };
+  }
+
+  function renderChart() {
+    var s1 = byId(state.s1), s2 = state.s2 ? byId(state.s2) : null;
+    if (!s1) return;
+    var d1 = inRange(s1), d2 = s2 ? inRange(s2) : null;
+    var labelSet = {};
+    d1.forEach(function (p) { labelSet[p[0]] = 1; });
+    if (d2) d2.forEach(function (p) { labelSet[p[0]] = 1; });
+    var labels = Object.keys(labelSet).sort();
+    function series(d) {
+      var m = {}; d.forEach(function (p) { m[p[0]] = p[1]; });
+      var base = null;
+      if (state.rebase) for (var i = 0; i < d.length; i++) { if (d[i][1]) { base = d[i][1]; break; } }
+      return labels.map(function (l) { return l in m ? (state.rebase && base ? m[l] / base * 100 : m[l]) : null; });
+    }
+    var c1 = css("--accent"), c2 = css("--accent2"), grid = css("--line"), sub = css("--sub");
+    var ds = [{ label: s1.name + " (" + s1.unit + ")", data: series(d1), borderColor: c1, backgroundColor: c1, yAxisID: "y", borderWidth: 1.8, pointRadius: 0, spanGaps: true, tension: 0.1 }];
+    if (s2) ds.push({ label: s2.name + " (" + s2.unit + ")", data: series(d2), borderColor: c2, backgroundColor: c2, yAxisID: state.rebase ? "y" : "y2", borderWidth: 1.8, pointRadius: 0, spanGaps: true, tension: 0.1 });
+    var scales = {
+      x: { ticks: { color: sub, maxTicksLimit: 8, maxRotation: 0 }, grid: { display: false } },
+      y: { position: "left", ticks: { color: state.rebase || !s2 ? sub : c1 }, grid: { color: grid }, title: { display: state.rebase, text: "시작=100", color: sub } }
+    };
+    if (s2 && !state.rebase) scales.y2 = { position: "right", ticks: { color: c2 }, grid: { drawOnChartArea: false } };
+    if (chart) chart.destroy();
+    chart = new Chart($("chart"), {
+      type: "line", data: { labels: labels, datasets: ds },
+      options: {
+        responsive: true, maintainAspectRatio: false, animation: false,
+        interaction: { mode: "index", intersect: false },
+        plugins: { legend: { labels: { color: css("--text"), boxWidth: 12 } },
+          tooltip: { callbacks: { label: function (c) { return c.dataset.label.split(" (")[0] + ": " + (c.parsed.y === null ? "-" : fmt(c.parsed.y)); } } } },
+        scales: scales
+      }
+    });
+    renderStats(s1, d1, s2, d2);
+  }
+
+  function renderStats(s1, d1, s2, d2) {
+    function line(s, d) {
+      if (!d.length) return "";
+      var v = d.map(function (p) { return p[1]; }), mx = Math.max.apply(null, v), mn = Math.min.apply(null, v);
+      return "<b>" + esc(s.name) + "</b> 최근 " + fmt(d[d.length - 1][1]) + " " + esc(s.unit) + " · 구간 최고 " + fmt(mx) + " · 최저 " + fmt(mn) + " · 출처 " + esc(s.source);
+    }
+    var html = line(s1, d1);
+    if (s2) {
+      html += "<br>" + line(s2, d2);
+      var c = corr(d1, d2);
+      html += "<br>월간 기준 상관계수: " + (c ? "<b>" + c.r.toFixed(2) + "</b> (" + c.n + "개월)" : "표본 부족(12개월 미만)");
+    }
+    $("stats").innerHTML = html;
+  }
+
+  function refresh() { renderGroups(); renderCards(); renderRanges(); renderChart(); }
+
+  function bind() {
+    $("groups").addEventListener("click", function (e) { var g = e.target.getAttribute("data-g"); if (g) { state.group = g; renderGroups(); renderCards(); } });
+    $("cards").addEventListener("click", function (e) {
+      var card = e.target.closest(".card"); if (!card) return;
+      var act = e.target.getAttribute("data-act"), id = card.getAttribute("data-id");
+      if (act === "cmp") { state.s2 = state.s2 === id ? "" : id; }
+      else { state.s1 = id; if (state.s2 === id) state.s2 = ""; }
+      $("sel1").value = state.s1; $("sel2").value = state.s2;
+      renderCards(); renderChart();
+      if (act) $("detail").scrollIntoView({ behavior: "smooth", block: "nearest" });
+    });
+    $("sel1").addEventListener("change", function () { state.s1 = this.value; renderCards(); renderChart(); });
+    $("sel2").addEventListener("change", function () { state.s2 = this.value; renderCards(); renderChart(); });
+    $("rebase").addEventListener("click", function () { state.rebase = !state.rebase; renderRanges(); renderChart(); });
+    $("ranges").addEventListener("click", function (e) { var r = e.target.getAttribute("data-r"); if (r !== null) { state.range = parseInt(r, 10); renderRanges(); renderChart(); } });
+    if (window.matchMedia) window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", refresh);
+  }
+
+  function start() {
+    DATA = window.INDICATORS;
+    if (!DATA || !DATA.series || !DATA.series.length) { $("empty").style.display = "block"; return; }
+    DATA.series = DATA.series.filter(function (s) { return s.data && s.data.length; });
+    $("app").style.display = "block";
+    $("meta").textContent = "갱신: " + DATA.generated + " · 지표 " + DATA.series.length + "개";
+    if (DATA.sample) {
+      var b = $("banner"); b.style.display = "block";
+      b.innerHTML = "<b>샘플(가상) 데이터입니다.</b> 화면 구성을 보기 위한 임의의 값이며 실제 수치가 아닙니다. " +
+        "<code>fetch_indicators.py</code>를 실행해 <code>indicators.js</code>를 만들면 실제 데이터로 바뀝니다.";
+    }
+    state.s1 = byId("usdkrw") ? "usdkrw" : DATA.series[0].id;
+    renderSelects(); bind(); refresh();
+  }
+
+  // indicators.js(실데이터)를 먼저 시도하고, 없으면 indicators.sample.js(가상 샘플)로 대체
+  function load(src, onfail) {
+    var s = document.createElement("script"); s.src = src;
+    s.onload = start; s.onerror = onfail; document.head.appendChild(s);
+  }
+  load("indicators.js", function () { load("indicators.sample.js", start); });
+})();
+</script>
+</body>
+</html>
